@@ -6,9 +6,9 @@
 **Duration:** 12 weeks (3 months)  
 **Target Submission Window:** Before January 2, 2027 (queued for the January 7, 2027 ProPGF review kickoff)
 
-> **Pre-Submission Checklist (Human Operator — ~10 minutes):**
+> **Pre-Submission Checklist (Human Operator — ~5 minutes):**
 > 1. Sign in to `https://app.filpgf.io/programs/1505/apply` **before** pasting fields (per Karma GAP notice, signing in afterward clears the form).
-> 2. Publish this `filecoin_propgf_rfp3/` directory to a clean public GitHub repository (MIT/Apache-2.0) and fill in the `[FILL IN]` contact/repo placeholders in Section 1 & Section 3.
+> 2. Public MIT/Apache-2.0 repository is ALREADY live at `https://github.com/aiyoto-myth/ucan-fevm-agent`. Fill in the remaining `[FILL IN]` personal contact placeholders in Section 1 & Section 3.
 > 3. Copy-paste each numbered field below 1-to-1 into Karma GAP Program `#1505`.
 
 ---
@@ -22,12 +22,12 @@ UCAN Varsig EIP-712 & WebAuthn Bridge for Filecoin Pay AI Agents
 
 ### 1.2 Project GitHub
 ```text
-[FILL IN: https://github.com/<your-org-or-handle>/ucan-fevm-agent]
+https://github.com/aiyoto-myth/ucan-fevm-agent
 ```
 
 ### 1.3 Project Website
 ```text
-[FILL IN: Optional — or same GitHub Pages / repo URL]
+https://github.com/aiyoto-myth/ucan-fevm-agent
 ```
 
 ### 1.4 Team Lead/Point of Contact
@@ -160,8 +160,8 @@ Finally, we deliver a runnable Filecoin Pay / USDFC AI-agent reference flow usin
 [FILL IN: Lead Engineer Name] — Principal Protocol & Security Engineer (100% allocation, 12 weeks)
 - Focus: Cryptographic specs (EIP-712, WebAuthn P-256, Varsig v1.0.1), UCAN 1.0 capability attenuation, cross-language conformance engineering (Python, TypeScript/Node, Rust, Go), and adversarial security testing.
 - Relevant prior work / live proof:
-  - v0.1 PoC repository for this proposal (already built and verified with 18/18 Python + eth_account parity tests and independent Node.js v24 cross-language verification): [FILL IN: GitHub repo URL]
-  - [FILL IN: 1–3 links to public GitHub repos, PRs, security audits, or deployed protocols]
+  - v0.1 PoC repository for this proposal (already built and verified with 18/18 Python + eth_account parity tests and independent Node.js v24 cross-language verification): https://github.com/aiyoto-myth/ucan-fevm-agent
+  - Additional live open-source security/protocol PoCs: https://github.com/aiyoto-myth/lido-staking-risk-verifier | https://github.com/aiyoto-myth/sbtc-agent-guard | https://github.com/aiyoto-myth/prime-rlvr-environments
 ```
 
 ### 3.2 Prior Funding
