@@ -1,0 +1,797 @@
+{
+  "schemaVersion": "0.1.0",
+  "rfp": "Filecoin ProPGF R&D RFP 3: Bridging UCAN to Mainstream Web3, On-Chain Execution and AI Agents",
+  "constants": {
+    "varsigEip712Header": "0x3401ec01e7011b92ce03",
+    "varsigWebauthnP256Header": "0x3401ec01802412d0e303",
+    "eip712DomainType": "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
+    "eip712DomainTypehash": "0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f",
+    "ucanDelegationType": "UcanDelegation(bytes varsigHeader,string spec,string iss,string aud,string sub,string cmd,address token,uint256 maxAmountPerTx,uint256 maxTotalAmount,address[] allowedRecipients,uint64 notBefore,uint64 expiresAt,bytes32 nonce,bytes32 parentDigest)",
+    "ucanDelegationTypehash": "0xa3adf77ebbfc12f1b40d4d63553122a8f57664aeb40264d37f201bf41ad6b0fa",
+    "ucanInvocationType": "UcanInvocation(bytes varsigHeader,string spec,string iss,string aud,string sub,string cmd,address token,address recipient,uint256 amount,uint64 issuedAt,uint64 expiresAt,bytes32 nonce,bytes32[] proofDigests)",
+    "ucanInvocationTypehash": "0xe4dbcb563a93642092615323f436d55d449243818d1962a14f1d92d6aac0d281",
+    "ucanReceiptType": "UcanReceipt(bytes varsigHeader,string spec,string executor,bytes32 invocationDigest,string status,address token,address recipient,uint256 amountSettled,bytes32 settlementRef,uint64 executedAt,bytes32 nonce)",
+    "ucanReceiptTypehash": "0xd44a0e627ee1e3b725639617b49431a0fb2e1847cfbd4184d2778828756a4e24",
+    "filecoinMainnetDomain": {
+      "name": "UCAN-FilecoinPay",
+      "version": "1",
+      "chainId": 314,
+      "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+    },
+    "filecoinMainnetDomainSeparator": "0x6f09b29ed2556b88da6e9dbd18970d62bcba5c7ec976fb7df1893d7597521ed4",
+    "filecoinMainnetUsdfc": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045"
+  },
+  "testPrincipals": {
+    "wallet_owner": {
+      "address": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+      "did": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A"
+    },
+    "primary_agent": {
+      "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+      "did": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508"
+    },
+    "sub_agent": {
+      "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+      "did": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB"
+    },
+    "executor": {
+      "address": "0x7564105E977516C53bE337314c7E53838967bDaC",
+      "did": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC"
+    },
+    "attacker": {
+      "address": "0xe1fAE9b4fAB2F5726677ECfA912d96b0B683e6a9",
+      "did": "did:pkh:eip155:314:0xe1fAE9b4fAB2F5726677ECfA912d96b0B683e6a9"
+    }
+  },
+  "validVectors": [
+    {
+      "id": "V1_single_hop_delegation_invocation_receipt",
+      "description": "Wallet owner delegates 200 USDFC (50/tx, 7 days) to AI agent; agent spends 25 USDFC to SP1; executor emits signed UCAN Receipt.",
+      "verificationTime": 1798243320,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        }
+      ],
+      "invocation": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanInvocation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/inv@1.0.0",
+          "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "aud": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC",
+          "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "recipient": "0x1000000000000000000000000000000000000001",
+          "amount": 25000000000000000000,
+          "issuedAt": 1798243260,
+          "expiresAt": 1798243860,
+          "nonce": "0xc36a4e6525bf9f43fb55097a28cd6e9f3dd6f65b20f936f699a88c4d5dfccca5",
+          "proofDigests": [
+            "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          ]
+        },
+        "digest": "0xcd35620796e9aa4d1d0e0e6ed82719361b0067babe28bfd8b3b258099052edbf",
+        "signature": "0x0e95a48fbff3ef43003b67be4307128a8709e4de5ea6b974c99573745500d3d469e4c2eeda9d35858b576cddb022f81ec3cd06e0ee3bac7f08c238a8ed68503e1b",
+        "envelopeId": "0x39b134bccc91de66d03e45689e020ca66f31f55954b83f9e1967ad4c8bd4dd9b"
+      },
+      "receipt": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanReceipt",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/rcpt@1.0.0",
+          "executor": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC",
+          "invocationDigest": "0xcd35620796e9aa4d1d0e0e6ed82719361b0067babe28bfd8b3b258099052edbf",
+          "status": "ok",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "recipient": "0x1000000000000000000000000000000000000001",
+          "amountSettled": 25000000000000000000,
+          "settlementRef": "0x22300d688b04c526f3c96c438a72e10c5ad56db95cd2dfc208a1f03b8174a8e5",
+          "executedAt": 1798243320,
+          "nonce": "0xd3244e77b95c9d00a22ef90ab6aee3b133dc9fc3c78fc1ab137c55a22ed8621d"
+        },
+        "digest": "0xf58ec64d88496edf8e67fe15fe57a30dad5c03ce007104a35c0faa633d093157",
+        "signature": "0xadba0c1e735cd6bb4f7e9ac45935606a0ac4805a9fdba1faf4008d5dc870451014c50bdc56afeb4dec190560434dca2b2b28f7ef5934d70062258c97b17289511c",
+        "envelopeId": "0x0a7fe470b330bdbc22db0b5dc73090c6f419efac796b4448aa5acd785282052b"
+      },
+      "expectedStructHashes": {
+        "rootDelegation": "0x6b6e135a6e011c2eb70a60c0b0a434e547f9e258025dc256b6bf92cd42abd14f",
+        "invocation": "0xd33b226a946cb6457a9e096885b585f93d33343f6db5f6d5038a8639f718c263",
+        "receipt": "0x492af8597fdcaf2f932adc856d997916d0475d13216b52be2358c1f6f27b3b47"
+      }
+    },
+    {
+      "id": "V2_two_hop_monotonic_attenuation_and_receipt",
+      "description": "Two-hop monotonic attenuation: Owner -> Primary Agent -> Sub-Agent (narrowed cmd, 80 total / 30 per tx, 3 days, SP1 only).",
+      "verificationTime": 1798243380,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        },
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "aud": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend/storage",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 30000000000000000000,
+            "maxTotalAmount": 80000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001"
+            ],
+            "notBefore": 1798243260,
+            "expiresAt": 1798502400,
+            "nonce": "0xcf8e8693261280527c7aab7f5431d4a757b025d24d27b5609c09feba93dffe9a",
+            "parentDigest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          },
+          "digest": "0xef50bf231df38dc32ad31a43282e2c9e8538f9dd3a3e4538cadccfae4a141cba",
+          "signature": "0x9f7a0de87dca84b3d648a88139a2a0e39403ef5fa1e09be7df20a8acf16f9baa2c9aada81c5fdc4daa73be1676d2e8f8fadc80419dd8093c68b5cfdf6a7319d01b",
+          "envelopeId": "0x0cf1a9d75407dfabdf97c250992663e871466bf7e4e56647c135e66d02e0c025"
+        }
+      ],
+      "invocation": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanInvocation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/inv@1.0.0",
+          "iss": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "aud": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC",
+          "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend/storage",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "recipient": "0x1000000000000000000000000000000000000001",
+          "amount": 30000000000000000000,
+          "issuedAt": 1798243320,
+          "expiresAt": 1798243920,
+          "nonce": "0x0367074f48e6f37f3e52c462b77d8f526b895a1dd911a02aa697e0db026cfc95",
+          "proofDigests": [
+            "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+            "0xef50bf231df38dc32ad31a43282e2c9e8538f9dd3a3e4538cadccfae4a141cba"
+          ]
+        },
+        "digest": "0xb0a818e30cbeb9920d9439e2cb704aaeb0ed5fc031b35bd95cb2c85a2203c577",
+        "signature": "0xed3792348d6366a21743c382705f4ffa3208fcef79795df17a416c2415423f3f358517e13c4aaa8638cbc5084e0948b7ee9e3845f7d84780c9e347eeee756e861c",
+        "envelopeId": "0x4ebf4aecfdd41e9f5ab53737f5c8aef379b183e020105881a9af22fd5f457bc7"
+      },
+      "receipt": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanReceipt",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/rcpt@1.0.0",
+          "executor": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC",
+          "invocationDigest": "0xb0a818e30cbeb9920d9439e2cb704aaeb0ed5fc031b35bd95cb2c85a2203c577",
+          "status": "ok",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "recipient": "0x1000000000000000000000000000000000000001",
+          "amountSettled": 30000000000000000000,
+          "settlementRef": "0xfd5625dd972e7721ffcd7a909179e2b523ce6ae9a062c65391b5f4f48fc4f5bf",
+          "executedAt": 1798243380,
+          "nonce": "0xcbf58cf43294ca263b9f8b8bf82f6952abd32758ab1404e8f7bcda69a3a63f66"
+        },
+        "digest": "0xf2f310865fdd178df5041b1b29487dae7d4030d4f14ac6e404e4aef0537bf71c",
+        "signature": "0x2176a1cc404fb5bd047eb596d4c5851cf5f7c20cd5be1cc219d65c192792290353461b8a2cf682ee11a00ec1d017b59f4db1faa5568c1ec728a30ac76178d89a1b",
+        "envelopeId": "0xff57af79d73ab8d3895870d0549455b31e711884469494376025c0e8ed8909e6"
+      },
+      "expectedStructHashes": {
+        "rootDelegation": "0x6b6e135a6e011c2eb70a60c0b0a434e547f9e258025dc256b6bf92cd42abd14f",
+        "subDelegation": "0x74214aa8a35734f84e84ec297f091549b970ad2710311430685c7aae9cc802c9",
+        "invocation": "0x6c1645fc72f04a02838206ddf90e78ec52b26d8b34be08dd2f21ab1d06163b24",
+        "receipt": "0xf5c1c3546e96a400d578f5c6dc017aa322cea719d3aee9eee99e25aad4ee5c18"
+      }
+    },
+    {
+      "id": "V3_webauthn_p256_varsig_delegation",
+      "description": "Passkey / WebAuthn P-256 (ES256) Varsig v1.0.1 delegation binding EIP-712 digest as WebAuthn challenge.",
+      "verificationTime": 1798243260,
+      "envelope": {
+        "varsigHeader": "0x3401ec01802412d0e303",
+        "primaryType": "UcanDelegation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01802412d0e303",
+          "spec": "ucan/dlg@1.0.0",
+          "iss": "did:key:p256:0435427f72b1fac771e1d89a8f5d2bc70bd62e121ca2516a310e12edfea8a1e6afcc22d44be05cec5f7fe60522c061bd204a3019cd3de0d284f4e1f5a4e3d70928",
+          "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "sub": "did:key:p256:0435427f72b1fac771e1d89a8f5d2bc70bd62e121ca2516a310e12edfea8a1e6afcc22d44be05cec5f7fe60522c061bd204a3019cd3de0d284f4e1f5a4e3d70928",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "maxAmountPerTx": 10000000000000000000,
+          "maxTotalAmount": 50000000000000000000,
+          "allowedRecipients": [
+            "0x1000000000000000000000000000000000000001"
+          ],
+          "notBefore": 1798243200,
+          "expiresAt": 1798502400,
+          "nonce": "0x851bbf43c3ab645c2378ed26b147e51117b0928b700b61ab861f7bfe96b09ffc",
+          "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "digest": "0x2f13056938a07ab1400585dad66c3d0b45a47ff0c8bab6c9f2bd0d6439ff4914",
+        "signature": "0xb0586e49fe57860e93842213c0daf0d570cc081e3d795351e96cd3d248e37a6840db9dcc89694d99ce0afac382e76ee2c317f9201beee52dab447bffe48a92d0",
+        "webauthn": {
+          "authenticatorData": "0x4c2b3b7786fc3194cbfb3ba83cb551efcb66b663d51912a6cd97ee442956b4ba050000002a",
+          "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"LxMFaTigerFABYXa1mw9C0Wkf_DIurbJ8r0NZDn_SRQ\",\"origin\":\"https://pay.filecoin.io\",\"crossOrigin\":false}",
+          "publicKey": "0x0435427f72b1fac771e1d89a8f5d2bc70bd62e121ca2516a310e12edfea8a1e6afcc22d44be05cec5f7fe60522c061bd204a3019cd3de0d284f4e1f5a4e3d70928",
+          "rpId": "pay.filecoin.io",
+          "origin": "https://pay.filecoin.io"
+        }
+      },
+      "expectedStructHash": "0x2bf3ac0cb8fe35f59dd3e5eea57d1bbe6c01804134487b6aa8c11cc140df8b36"
+    }
+  ],
+  "invalidVectors": [
+    {
+      "id": "N1_high_s_malleated_signature",
+      "expectedError": "Non-canonical high-S signature rejected (Varsig / BIP-146)",
+      "envelope": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanDelegation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/dlg@1.0.0",
+          "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "maxAmountPerTx": 50000000000000000000,
+          "maxTotalAmount": 200000000000000000000,
+          "allowedRecipients": [
+            "0x1000000000000000000000000000000000000001",
+            "0x2000000000000000000000000000000000000002"
+          ],
+          "notBefore": 1798243200,
+          "expiresAt": 1798848000,
+          "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+          "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+        "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db78a20f860878d03c2f4d442bcba14cf7c9cc5f974ea01deb0f75f88664ff322f81b",
+        "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+      }
+    },
+    {
+      "id": "N2_tampered_amount_digest_mismatch",
+      "expectedError": "Digest mismatch (tampered payload)",
+      "envelope": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanDelegation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/dlg@1.0.0",
+          "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "maxAmountPerTx": 5000000000000000000000,
+          "maxTotalAmount": 200000000000000000000,
+          "allowedRecipients": [
+            "0x1000000000000000000000000000000000000001",
+            "0x2000000000000000000000000000000000000002"
+          ],
+          "notBefore": 1798243200,
+          "expiresAt": 1798848000,
+          "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+          "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+        "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+        "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+      }
+    },
+    {
+      "id": "N3_wrong_domain_chain_id",
+      "expectedError": "EIP-712 domain mismatch (Calibration 314159 vs Mainnet 314)",
+      "expectedDomain": {
+        "name": "UCAN-FilecoinPay",
+        "version": "1",
+        "chainId": 314,
+        "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+      },
+      "envelope": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanDelegation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314159,
+          "verifyingContract": "0x09a0fDc2723fAd1A7b8e3e00eE5DF73841df55a0"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/dlg@1.0.0",
+          "iss": "did:pkh:eip155:314159:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "aud": "did:pkh:eip155:314159:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "sub": "did:pkh:eip155:314159:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "maxAmountPerTx": 50000000000000000000,
+          "maxTotalAmount": 200000000000000000000,
+          "allowedRecipients": [
+            "0x1000000000000000000000000000000000000001"
+          ],
+          "notBefore": 1798243200,
+          "expiresAt": 1798848000,
+          "nonce": "0x19bf9eb878e7fd4c0007b7707ae8f16f5b08637e7ec8cecfec613c3663610a7d",
+          "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "digest": "0x0ed6dc41c38ff5853affc94767f6d5b2551fccda8aa3c8ff3abd10c0e64bad19",
+        "signature": "0x9ed967e75df7ef37846bf54ed75934f5883df5fb47e2e4117d41ce18abfa810c44485f264d4e432df3c475ca4f3dbccbd49f9263fab1a215fbb2c43fc6e41dbe1c",
+        "envelopeId": "0x8e40c89219079136a27fb58a4bdbf689ce55802a2e5833579f110fc137e9c996"
+      }
+    },
+    {
+      "id": "N4_expired_delegation",
+      "expectedError": "Delegation expired (now >= expiresAt)",
+      "verificationTime": 1798848001,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        }
+      ]
+    },
+    {
+      "id": "N5_not_yet_valid_delegation",
+      "expectedError": "Delegation not yet valid (now < notBefore)",
+      "verificationTime": 1798243199,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        }
+      ]
+    },
+    {
+      "id": "N6_spend_cap_escalation",
+      "expectedError": "Total spend cap escalation (250 USDFC > parent 200 USDFC)",
+      "verificationTime": 1798243320,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        },
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "aud": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 250000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798502400,
+            "nonce": "0x00e137a5c5360aa46f61d66528637df21913adaca5e7c081845e6b7e1d012ff2",
+            "parentDigest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          },
+          "digest": "0xcdde7f7c7b4ad921e03ae4ff2983dab71e5b8ec44ae45c8ce67fdd46f5c9e13f",
+          "signature": "0x65be20e9e80a66ab4c0a187eed5191b0b6896c1c9cc7a609811b4ada4167f7ad3908c008a784092db120664be9b3ba87d290130711ee35814e84f21f2ec7a6e51c",
+          "envelopeId": "0xf6f614fd5df5c7128926395440d641a5b3f701949048c14d827c38c822889477"
+        }
+      ]
+    },
+    {
+      "id": "N7_recipient_allowlist_escalation",
+      "expectedError": "Recipient allowlist escalation (unauthorized recipient added)",
+      "verificationTime": 1798243320,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        },
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "aud": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 20000000000000000000,
+            "maxTotalAmount": 50000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x9999999999999999999999999999999999999999"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798502400,
+            "nonce": "0xb3c48d6640e872ab67355b597cdb69b39aadfa607244aae6bd46e3981fa255ae",
+            "parentDigest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          },
+          "digest": "0x00cf5f86f1673f1b1d90aec0590c589b6f24d2835e6d65235ba91040b2746b21",
+          "signature": "0x9323731627fcc0be93f66f48ad2980f162c63d57eafabb425604bcfc44169dc37c15d6c5ab146019436cd84f1d9b60a1b2403c765d876016fe5867039f2fedae1b",
+          "envelopeId": "0x464f8b52d9eff5e39c49bdf08aa48313deac5a4eaaffb8507642e6ebf4fcfccd"
+        }
+      ]
+    },
+    {
+      "id": "N8_command_namespace_escalation",
+      "expectedError": "Command escalation (/filecoin/pay wider than /filecoin/pay/usdfc/spend)",
+      "verificationTime": 1798243320,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        },
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "aud": "did:pkh:eip155:314:0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 20000000000000000000,
+            "maxTotalAmount": 50000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798502400,
+            "nonce": "0xe3299b422212a1079b38bf9b198fdd616e4e7412d14209786092419e56b4a0c0",
+            "parentDigest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          },
+          "digest": "0x0552f391036be5d915c6d1e8a5345a21be01473cfec8c9bb549e45b1b87f99aa",
+          "signature": "0xe7bd8a681b58981b66766e05753a0e9b2ded5aa2f725a6a6211dab44f71a998d6c0973fb957fbbab9e0f242cac384da3f158032844e561b8a6fe60091672bbf71b",
+          "envelopeId": "0x189f0281137cf517f32fbc57f6fd42cf6f3c347535d7d0700d4a3b3903280d62"
+        }
+      ]
+    },
+    {
+      "id": "N9_replay_invocation_nonce",
+      "expectedError": "Replay attack detected (invocation nonce already consumed)",
+      "verificationTime": 1798243320,
+      "delegationChain": [
+        {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "primaryType": "UcanDelegation",
+          "domain": {
+            "name": "UCAN-FilecoinPay",
+            "version": "1",
+            "chainId": 314,
+            "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+          },
+          "message": {
+            "varsigHeader": "0x3401ec01e7011b92ce03",
+            "spec": "ucan/dlg@1.0.0",
+            "iss": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "aud": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+            "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+            "cmd": "/filecoin/pay/usdfc/spend",
+            "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+            "maxAmountPerTx": 50000000000000000000,
+            "maxTotalAmount": 200000000000000000000,
+            "allowedRecipients": [
+              "0x1000000000000000000000000000000000000001",
+              "0x2000000000000000000000000000000000000002"
+            ],
+            "notBefore": 1798243200,
+            "expiresAt": 1798848000,
+            "nonce": "0x7a8944c497e3c223aab0a7cfb48b4d269577d7799adbba42d72de2455798676f",
+            "parentDigest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "digest": "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81",
+          "signature": "0x824a538de7e38dc2f14c6c8d02a8621d48cfca6c03afc147cda59c9e5ada5db775df079f7872fc3d0b2bbd4345eb30821de8e371c546c18ac872d62680431e491c",
+          "envelopeId": "0xb04339819eec30f2da6616c81281ebe2f3217567ab669fe4d2f4ed457dc0724d"
+        }
+      ],
+      "invocation": {
+        "varsigHeader": "0x3401ec01e7011b92ce03",
+        "primaryType": "UcanInvocation",
+        "domain": {
+          "name": "UCAN-FilecoinPay",
+          "version": "1",
+          "chainId": 314,
+          "verifyingContract": "0x23b1e018F08BB982348b15a86ee926eEBf7F4DAa"
+        },
+        "message": {
+          "varsigHeader": "0x3401ec01e7011b92ce03",
+          "spec": "ucan/inv@1.0.0",
+          "iss": "did:pkh:eip155:314:0x1563915e194D8CfBA1943570603F7606A3115508",
+          "aud": "did:pkh:eip155:314:0x7564105E977516C53bE337314c7E53838967bDaC",
+          "sub": "did:pkh:eip155:314:0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+          "cmd": "/filecoin/pay/usdfc/spend",
+          "token": "0x80B98d3aa09ffff255c3ba4A241111Ff1262F045",
+          "recipient": "0x1000000000000000000000000000000000000001",
+          "amount": 25000000000000000000,
+          "issuedAt": 1798243260,
+          "expiresAt": 1798243860,
+          "nonce": "0xc36a4e6525bf9f43fb55097a28cd6e9f3dd6f65b20f936f699a88c4d5dfccca5",
+          "proofDigests": [
+            "0x95c90723dd25f00373c4d0b001535a02566f46b38209e7a423035f9b2aabfe81"
+          ]
+        },
+        "digest": "0xcd35620796e9aa4d1d0e0e6ed82719361b0067babe28bfd8b3b258099052edbf",
+        "signature": "0x0e95a48fbff3ef43003b67be4307128a8709e4de5ea6b974c99573745500d3d469e4c2eeda9d35858b576cddb022f81ec3cd06e0ee3bac7f08c238a8ed68503e1b",
+        "envelopeId": "0x39b134bccc91de66d03e45689e020ca66f31f55954b83f9e1967ad4c8bd4dd9b"
+      }
+    }
+  ]
+}
