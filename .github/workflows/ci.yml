@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run zero-dependency Python unit & adversarial tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Run eth_account byte-for-byte EIP-712 parity tests
+        run: |
+          pip install --quiet eth-account
+          python3 -m unittest discover -s tests -v
+      - name: Run zero-dependency Node.js cross-language vector verifier (V1-V3 + N1-N9)
+        run: node scripts/verify_vectors_node.mjs
+      - name: Run end-to-end Filecoin Pay / USDFC AI-agent demo
+        run: python3 scripts/demo_ai_agent_flow.py

@@ -19,7 +19,7 @@ AI agents interacting with **Filecoin Pay** and **USDFC** today typically rely o
 ## Architecture & Repository Layout
 
 ```text
-filecoin_propgf_rfp3/
+ucan-fevm-agent/
 ├── ucan_fevm_agent/
 │   ├── crypto_primitives.py   # Zero-dep Keccak-256, RFC 6979 secp256k1 & P-256, BIP-146 low-S, LEB128 uvarint, EIP-55
 │   ├── ucan_codec.py          # Varsig v1.0.1 EIP-712 & WebAuthn codecs for ucan/dlg@1.0.0, ucan/inv@1.0.0, ucan/rcpt@1.0.0
@@ -30,11 +30,11 @@ filecoin_propgf_rfp3/
 ├── contracts/
 │   └── UcanSpendVerifier.sol        # EIP-712 digest-parity reference fixture (NOT for on-chain deployment; see Scope Note)
 ├── scripts/
-│   ├── verify_vectors_node.mjs      # Zero-dep Node.js v24 cross-language verifier over the shared JSON vectors
+│   ├── verify_vectors_node.mjs      # Zero-dep Node.js >= 18 cross-language verifier over all 12 shared JSON vectors (3 valid + 9 negative)
 │   └── demo_ai_agent_flow.py        # End-to-end Filecoin Pay / USDFC AI-agent delegation -> invocation -> Receipt demo
 ├── tests/
 │   └── test_ucan_agent.py           # 18 unit, adversarial security, eth_account parity & JSON vector tests
-└── FILECOIN_PROPGF_PROPOSAL.md      # Copy-paste-ready Karma GAP #1505 grant application ($25k USDC, 3 milestones)
+└── FILECOIN_PROPGF_PROPOSAL.md      # Public technical architecture & milestone specification (Filecoin ProPGF R&D RFP 3)
 ```
 
 > **RFP 3 Scope Note:** Per Filecoin ProPGF R&D RFP 3, all funded UCAN verification and Receipt auditing runs **off-chain**. `contracts/UcanSpendVerifier.sol` is included strictly as a non-funded EIP-712 typed-data digest-parity reference fixture for cross-checking `keccak256(abi.encode(...))` and `ecrecover` parity across wallet/SDK implementations.
@@ -67,10 +67,10 @@ filecoin_propgf_rfp3/
 # 1. Run Python unit & adversarial security suite (stdlib-only Python 3.12+)
 python3 -m unittest discover -s tests -v
 
-# 2. (Optional) Run with eth_account installed to verify byte-for-byte EIP-712 parity
-~/venv/bin/python3 -m unittest discover -s tests -v
+# 2. (Optional) With eth_account installed in your Python environment, the same command also verifies byte-for-byte EIP-712 parity
+# pip install eth-account && python3 -m unittest discover -s tests -v
 
-# 3. Run independent zero-dependency Node.js v24 cross-language vector verifier
+# 3. Run independent zero-dependency Node.js >= 18 cross-language vector verifier (3 valid + 9 negative vectors)
 node scripts/verify_vectors_node.mjs
 
 # 4. Run end-to-end Filecoin Pay / USDFC AI-agent delegation -> invocation -> Receipt demo

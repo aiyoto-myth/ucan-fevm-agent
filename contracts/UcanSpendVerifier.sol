@@ -78,6 +78,7 @@ contract UcanSpendVerifier {
         "bytes32 nonce)"
     );
 
+    uint256 public immutable CHAIN_ID;
     bytes32 public immutable DOMAIN_SEPARATOR;
 
     // -------------------------------------------------------------------------
@@ -140,8 +141,14 @@ contract UcanSpendVerifier {
     error NonCanonicalHighS();
     error InvalidRecoveryByte();
     error InvalidRecoveredSigner();
+    error InvalidPrincipalDid();
+    error PrincipalDiscontinuity();
+    error SubjectMismatch();
+    error CommandEscalation();
+    error InvalidProofDigests();
     error DelegationExpired();
     error DelegationNotYetValid();
+    error InvalidValidityWindow();
     error InvalidParentLink();
     error SpendCapEscalation();
     error WindowEscalation();
@@ -158,6 +165,7 @@ contract UcanSpendVerifier {
     mapping(bytes32 => uint256) public spentByDelegation;
 
     constructor(string memory name, string memory version, uint256 chainId, address verifyingContract) {
+        CHAIN_ID = chainId;
         DOMAIN_SEPARATOR = keccak256(
             abi.encode(
                 EIP712_DOMAIN_TYPEHASH,
@@ -269,6 +277,101 @@ contract UcanSpendVerifier {
         if (signer == address(0)) revert InvalidRecoveredSigner();
     }
 
+    // -------------------------------------------------------------------------
+    // Principal DID Binding & Monotonic Command Attenuation Helpers
+    // -------------------------------------------------------------------------
+
+    function _hexNibble(bytes1 c) internal pure returns (uint8 val, bool ok) {
+        if (c >= bytes1("0") && c <= bytes1("9")) return (uint8(c) - uint8(bytes1("0")), true);
+        if (c >= bytes1("a") && c <= bytes1("f")) return (uint8(c) - uint8(bytes1("a")) + 10, true);
+        if (c >= bytes1("A") && c <= bytes1("F")) return (uint8(c) - uint8(bytes1("A")) + 10, true);
+        return (0, false);
+    }
+
+    function _uintToDecimal(uint256 value) internal pure returns (bytes memory) {
+        if (value == 0) return bytes("0");
+        uint256 temp = value;
+        uint256 digits;
+        while (temp != 0) {
+            ++digits;
+            temp /= 10;
+        }
+        bytes memory buf = new bytes(digits);
+        while (value != 0) {
+            digits -= 1;
+            buf[digits] = bytes1(uint8(48 + (value % 10)));
+            value /= 10;
+        }
+        return buf;
+    }
+
+    /// @notice Verify `did` has exact `did:pkh:eip155:<CHAIN_ID>:0x<40-hex>` format bound to `expected`.
+    function _didMatchesAddress(string calldata did, address expected) internal view returns (bool) {
+        bytes memory prefix = abi.encodePacked("did:pkh:eip155:", _uintToDecimal(CHAIN_ID), ":0x");
+        bytes calldata b = bytes(did);
+        if (b.length != prefix.length + 40) return false;
+        for (uint256 i = 0; i < prefix.length; ++i) {
+            if (b[i] != prefix[i]) return false;
+        }
+        uint160 parsed = 0;
+        for (uint256 i = 0; i < 40; ++i) {
+            (uint8 nib, bool ok) = _hexNibble(b[prefix.length + i]);
+            if (!ok) return false;
+            parsed = (parsed << 4) | uint160(nib);
+        }
+        return address(parsed) == expected;
+    }
+
+    /// @notice Return true iff `childCmd` is equal to or a strict slash-delimited sub-command of `parentCmd`.
+    ///         Mirrors `ucan_fevm_agent/attenuation.py::_is_cmd_attenuation` byte-for-byte.
+    function _isCmdAttenuation(string calldata parentCmd, string calldata childCmd)
+        public
+        pure
+        returns (bool)
+    {
+        bytes calldata p = bytes(parentCmd);
+        bytes calldata c = bytes(childCmd);
+        if (p.length == 0 || c.length == 0) return false;
+        if (p[0] != bytes1("/") || c[0] != bytes1("/")) return false;
+
+        // Reject "//" double slashes and ".." path-traversal segments in childCmd
+        for (uint256 i = 0; i < c.length; ++i) {
+            if (i + 1 < c.length && c[i] == bytes1("/") && c[i + 1] == bytes1("/")) {
+                return false;
+            }
+            if (c[i] == bytes1("/")) {
+                uint256 segStart = i + 1;
+                uint256 segEnd = segStart;
+                while (segEnd < c.length && c[segEnd] != bytes1("/")) {
+                    ++segEnd;
+                }
+                if (segEnd - segStart == 2 && c[segStart] == bytes1(".") && c[segStart + 1] == bytes1(".")) {
+                    return false;
+                }
+            }
+        }
+
+        // Root command "/" permits any well-formed child command
+        if (p.length == 1) return true;
+
+        // Trim trailing slashes (for non-root paths)
+        uint256 pLen = p.length;
+        while (pLen > 1 && p[pLen - 1] == bytes1("/")) {
+            --pLen;
+        }
+        uint256 cLen = c.length;
+        while (cLen > 1 && c[cLen - 1] == bytes1("/")) {
+            --cLen;
+        }
+
+        if (cLen < pLen) return false;
+        for (uint256 i = 0; i < pLen; ++i) {
+            if (c[i] != p[i]) return false;
+        }
+        if (cLen == pLen) return true;
+        return c[pLen] == bytes1("/");
+    }
+
     function verifyDelegationSignature(
         UcanDelegation calldata d,
         bytes calldata signature,
@@ -276,6 +379,9 @@ contract UcanSpendVerifier {
     ) public view returns (bytes32 digest) {
         if (keccak256(d.varsigHeader) != keccak256(EIP712_VARSIG_HEADER)) {
             revert InvalidVarsigHeader();
+        }
+        if (!_didMatchesAddress(d.iss, expectedIssuer)) {
+            revert InvalidPrincipalDid();
         }
         digest = toTypedDataHash(hashDelegation(d));
         address recovered = recoverCanonicalSigner(digest, signature);
@@ -294,8 +400,56 @@ contract UcanSpendVerifier {
         return false;
     }
 
+    function _verifyHopAttenuation(
+        UcanDelegation calldata p,
+        UcanDelegation calldata d
+    ) internal pure {
+        if (keccak256(bytes(d.iss)) != keccak256(bytes(p.aud))) {
+            revert PrincipalDiscontinuity();
+        }
+        if (keccak256(bytes(d.sub)) != keccak256(bytes(p.sub))) {
+            revert SubjectMismatch();
+        }
+        if (!_isCmdAttenuation(p.cmd, d.cmd)) {
+            revert CommandEscalation();
+        }
+        if (d.token != p.token) revert TokenMismatch();
+        if (d.maxAmountPerTx > p.maxAmountPerTx || d.maxTotalAmount > p.maxTotalAmount) {
+            revert SpendCapEscalation();
+        }
+        if (d.notBefore < p.notBefore || d.expiresAt > p.expiresAt) {
+            revert WindowEscalation();
+        }
+        if (p.allowedRecipients.length > 0) {
+            if (d.allowedRecipients.length == 0) revert RecipientNotAllowed();
+            for (uint256 j = 0; j < d.allowedRecipients.length; ++j) {
+                if (!_isRecipientAllowed(p.allowedRecipients, d.allowedRecipients[j])) {
+                    revert RecipientNotAllowed();
+                }
+            }
+        }
+    }
+
+    function _verifyInvocationAgainstLeaf(
+        UcanDelegation calldata leaf,
+        UcanInvocation calldata inv
+    ) internal pure {
+        if (keccak256(bytes(inv.iss)) != keccak256(bytes(leaf.aud))) {
+            revert PrincipalDiscontinuity();
+        }
+        if (keccak256(bytes(inv.sub)) != keccak256(bytes(leaf.sub))) {
+            revert SubjectMismatch();
+        }
+        if (!_isCmdAttenuation(leaf.cmd, inv.cmd)) {
+            revert CommandEscalation();
+        }
+        if (inv.token != leaf.token) revert TokenMismatch();
+        if (inv.amount == 0 || inv.amount > leaf.maxAmountPerTx) revert SpendCapEscalation();
+        if (!_isRecipientAllowed(leaf.allowedRecipients, inv.recipient)) revert RecipientNotAllowed();
+    }
+
     /// @notice Verify a 1-hop or multi-hop monotonically attenuated delegation chain
-    ///         against an invocation (reference parity logic).
+    ///         against an invocation (full parity with Python & JS reference verifiers).
     function verifyAttenuatedSpend(
         UcanDelegation[] calldata chain,
         bytes[] calldata chainSigs,
@@ -304,57 +458,58 @@ contract UcanSpendVerifier {
         bytes calldata invSig,
         address invoker
     ) external returns (bytes32 invDigest) {
-        require(chain.length > 0 && chain.length == chainSigs.length && chain.length == chainIssuers.length, "bad chain");
+        require(
+            chain.length > 0 && chain.length == chainSigs.length && chain.length == chainIssuers.length,
+            "bad chain"
+        );
+        if (keccak256(inv.varsigHeader) != keccak256(EIP712_VARSIG_HEADER)) {
+            revert InvalidVarsigHeader();
+        }
+        if (!_didMatchesAddress(inv.iss, invoker)) {
+            revert InvalidPrincipalDid();
+        }
         if (usedInvocationNonces[invoker][inv.nonce]) revert NonceAlreadyUsed();
+        if (inv.issuedAt >= inv.expiresAt) revert InvalidValidityWindow();
         if (block.timestamp < inv.issuedAt) revert DelegationNotYetValid();
         if (block.timestamp >= inv.expiresAt) revert DelegationExpired();
+        if (inv.proofDigests.length != chain.length) revert InvalidProofDigests();
 
+        bytes32[] memory chainDigests = new bytes32[](chain.length);
         bytes32 prevDigest = bytes32(0);
+
         for (uint256 i = 0; i < chain.length; ++i) {
             UcanDelegation calldata d = chain[i];
             bytes32 dDigest = verifyDelegationSignature(d, chainSigs[i], chainIssuers[i]);
             if (d.parentDigest != prevDigest) revert InvalidParentLink();
+            if (inv.proofDigests[i] != dDigest) revert InvalidProofDigests();
+            if (d.notBefore >= d.expiresAt) revert InvalidValidityWindow();
             if (block.timestamp < d.notBefore) revert DelegationNotYetValid();
             if (block.timestamp >= d.expiresAt) revert DelegationExpired();
             if (d.maxAmountPerTx == 0 || d.maxAmountPerTx > d.maxTotalAmount) revert SpendCapEscalation();
 
-            if (i > 0) {
-                UcanDelegation calldata p = chain[i - 1];
-                if (d.token != p.token) revert TokenMismatch();
-                if (d.maxAmountPerTx > p.maxAmountPerTx || d.maxTotalAmount > p.maxTotalAmount) {
-                    revert SpendCapEscalation();
+            if (i == 0) {
+                if (keccak256(bytes(d.iss)) != keccak256(bytes(d.sub))) {
+                    revert SubjectMismatch();
                 }
-                if (d.notBefore < p.notBefore || d.expiresAt > p.expiresAt) {
-                    revert WindowEscalation();
-                }
-                if (p.allowedRecipients.length > 0) {
-                    if (d.allowedRecipients.length == 0) revert RecipientNotAllowed();
-                    for (uint256 j = 0; j < d.allowedRecipients.length; ++j) {
-                        if (!_isRecipientAllowed(p.allowedRecipients, d.allowedRecipients[j])) {
-                            revert RecipientNotAllowed();
-                        }
-                    }
-                }
+            } else {
+                _verifyHopAttenuation(chain[i - 1], d);
             }
 
             if (spentByDelegation[dDigest] + inv.amount > d.maxTotalAmount) {
                 revert CumulativeCapExceeded();
             }
+            chainDigests[i] = dDigest;
             prevDigest = dDigest;
         }
 
-        UcanDelegation calldata leaf = chain[chain.length - 1];
-        if (inv.token != leaf.token) revert TokenMismatch();
-        if (inv.amount == 0 || inv.amount > leaf.maxAmountPerTx) revert SpendCapEscalation();
-        if (!_isRecipientAllowed(leaf.allowedRecipients, inv.recipient)) revert RecipientNotAllowed();
+        _verifyInvocationAgainstLeaf(chain[chain.length - 1], inv);
 
         invDigest = toTypedDataHash(hashInvocation(inv));
         if (recoverCanonicalSigner(invDigest, invSig) != invoker) revert InvalidRecoveredSigner();
 
         usedInvocationNonces[invoker][inv.nonce] = true;
         for (uint256 i = 0; i < chain.length; ++i) {
-            bytes32 dDigest = toTypedDataHash(hashDelegation(chain[i]));
-            spentByDelegation[dDigest] += inv.amount;
+            spentByDelegation[chainDigests[i]] += inv.amount;
         }
     }
 }

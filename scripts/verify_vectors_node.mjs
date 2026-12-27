@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency Node.js v24 cross-language verifier for test_vectors/eip712_varsig_vectors.json.
+ * Zero-dependency Node.js (>= 18) cross-language verifier for test_vectors/eip712_varsig_vectors.json.
  *
  * Independently implements:
  * - Ethereum Keccak-256 (0x01 padding) using BigInt
  * - Unsigned LEB128 Varsig v1.0.1 header decoding
  * - EIP-712 typehashes, domain separator, struct hashes, and signing digests
  * - BIP-146 / Varsig low-S canonicality enforcement
+ * - Full monotonic capability attenuation & replay verification (valid V1-V3 + negative N1-N9)
  * - WebAuthn P-256 (ES256) verification using Node's native `node:crypto`
  */
 
@@ -20,6 +21,7 @@ const SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0
 const SECP256K1_N_HALF = SECP256K1_N >> 1n;
 const P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551n;
 const P256_N_HALF = P256_N >> 1n;
+const ZERO_BYTES32 = "0x" + "00".repeat(32);
 
 const RC = [
   0x0000000000000001n, 0x0000000000008082n, 0x800000000000808An,
@@ -235,6 +237,202 @@ function assertCanonicalSecp256k1Sig(sigHex) {
   assert(v === 27 || v === 28, "invalid v");
 }
 
+function isCmdAttenuation(parentCmd, childCmd) {
+  if (!parentCmd.startsWith("/") || !childCmd.startsWith("/")) return false;
+  if (childCmd.split("/").includes("..") || childCmd.includes("//")) return false;
+  if (parentCmd === "/") return true;
+  const p = parentCmd.replace(/\/+$/, "");
+  const c = childCmd.replace(/\/+$/, "");
+  return c === p || c.startsWith(p + "/");
+}
+
+function verifyAttenuationChain(chain, expectedDomSep, expectedVarsig, dlgTypehash, domTypehash, now) {
+  if (!Array.isArray(chain) || chain.length === 0) {
+    throw new Error("Delegation chain must not be empty");
+  }
+  const seenDigests = new Set();
+  const chainDigests = [];
+  let prevMsg = null;
+  let prevDigest = null;
+
+  for (let i = 0; i < chain.length; i++) {
+    const env = chain[i];
+    const msg = env.message;
+
+    if (env.varsigHeader !== expectedVarsig || msg.varsigHeader !== expectedVarsig) {
+      throw new Error(`Invalid varsig header at hop ${i}`);
+    }
+    const envDomSep = domainSeparator(env.domain, domTypehash);
+    if (!envDomSep.equals(expectedDomSep)) {
+      throw new Error(`EIP-712 domain mismatch at hop ${i}`);
+    }
+    const computedDigest = bufToHex(eip712Digest(expectedDomSep, hashDelegation(msg, dlgTypehash)));
+    if (computedDigest !== env.digest) {
+      throw new Error(`Digest mismatch at hop ${i}`);
+    }
+    assertCanonicalSecp256k1Sig(env.signature);
+
+    const digestLower = env.digest.toLowerCase();
+    if (seenDigests.has(digestLower)) {
+      throw new Error(`Duplicate delegation or cycle at hop ${i}`);
+    }
+    seenDigests.add(digestLower);
+
+    const perTx = BigInt(msg.maxAmountPerTx);
+    const total = BigInt(msg.maxTotalAmount);
+    if (perTx <= 0n || total <= 0n || perTx > total) {
+      throw new Error(`Invalid spend caps at hop ${i}`);
+    }
+    if (msg.notBefore >= msg.expiresAt) {
+      throw new Error(`Invalid validity window at hop ${i}`);
+    }
+    if (now < msg.notBefore) {
+      throw new Error(`Delegation ${i} not yet valid (now=${now} < notBefore=${msg.notBefore})`);
+    }
+    if (now >= msg.expiresAt) {
+      throw new Error(`Delegation ${i} expired (now=${now} >= expiresAt=${msg.expiresAt})`);
+    }
+
+    if (i === 0) {
+      if (msg.parentDigest.toLowerCase() !== ZERO_BYTES32) {
+        throw new Error("Root delegation parentDigest must be zero bytes32");
+      }
+      if (msg.iss !== msg.sub) {
+        throw new Error("Root delegation issuer must equal subject");
+      }
+    } else {
+      if (msg.parentDigest.toLowerCase() !== prevDigest.toLowerCase()) {
+        throw new Error(`Broken parentDigest link at hop ${i}`);
+      }
+      if (msg.iss !== prevMsg.aud) {
+        throw new Error(`Principal discontinuity at hop ${i}`);
+      }
+      if (msg.sub !== prevMsg.sub) {
+        throw new Error(`Subject mismatch at hop ${i}`);
+      }
+      if (!isCmdAttenuation(prevMsg.cmd, msg.cmd)) {
+        throw new Error(`Command escalation at hop ${i}: ${msg.cmd} vs ${prevMsg.cmd}`);
+      }
+      if (msg.token.toLowerCase() !== prevMsg.token.toLowerCase()) {
+        throw new Error(`Token mismatch at hop ${i}`);
+      }
+      if (perTx > BigInt(prevMsg.maxAmountPerTx)) {
+        throw new Error(`Per-tx spend cap escalation at hop ${i}`);
+      }
+      if (total > BigInt(prevMsg.maxTotalAmount)) {
+        throw new Error(`Total spend cap escalation at hop ${i}`);
+      }
+      if (msg.notBefore < prevMsg.notBefore) {
+        throw new Error(`notBefore escalation at hop ${i}`);
+      }
+      if (msg.expiresAt > prevMsg.expiresAt) {
+        throw new Error(`Expiry escalation at hop ${i}`);
+      }
+      if (prevMsg.allowedRecipients.length > 0) {
+        if (msg.allowedRecipients.length === 0) {
+          throw new Error(`Recipient allowlist wildcard escalation at hop ${i}`);
+        }
+        const parentSet = new Set(prevMsg.allowedRecipients.map((a) => a.toLowerCase()));
+        for (const r of msg.allowedRecipients) {
+          if (!parentSet.has(r.toLowerCase())) {
+            throw new Error(`Recipient allowlist escalation at hop ${i}: ${r}`);
+          }
+        }
+      }
+    }
+
+    chainDigests.push(env.digest);
+    prevMsg = msg;
+    prevDigest = env.digest;
+  }
+
+  return { leaf: prevMsg, chainDigests };
+}
+
+function verifyInvocationWithLedger(
+  inv,
+  chain,
+  expectedDomSep,
+  expectedVarsig,
+  dlgTypehash,
+  invTypehash,
+  domTypehash,
+  now,
+  usedNonces,
+  spentByDelegation
+) {
+  const msg = inv.message;
+  if (inv.varsigHeader !== expectedVarsig || msg.varsigHeader !== expectedVarsig) {
+    throw new Error("Invalid invocation varsig header");
+  }
+  const invDomSep = domainSeparator(inv.domain, domTypehash);
+  if (!invDomSep.equals(expectedDomSep)) {
+    throw new Error("Invocation EIP-712 domain mismatch");
+  }
+  const computedDigest = bufToHex(eip712Digest(expectedDomSep, hashInvocation(msg, invTypehash)));
+  if (computedDigest !== inv.digest) {
+    throw new Error("Invocation digest mismatch");
+  }
+  assertCanonicalSecp256k1Sig(inv.signature);
+
+  if (msg.issuedAt >= msg.expiresAt) throw new Error("Invalid invocation window");
+  if (now < msg.issuedAt) throw new Error("Invocation not yet valid");
+  if (now >= msg.expiresAt) throw new Error("Invocation expired");
+
+  const nonceKey = `${msg.iss}:${msg.nonce.toLowerCase()}`;
+  if (usedNonces.has(nonceKey)) {
+    throw new Error(`Replay attack detected: nonce ${msg.nonce} already consumed`);
+  }
+
+  const { leaf, chainDigests } = verifyAttenuationChain(
+    chain,
+    expectedDomSep,
+    expectedVarsig,
+    dlgTypehash,
+    domTypehash,
+    now
+  );
+
+  const claimedProofs = msg.proofDigests.map((d) => d.toLowerCase());
+  const expectedProofs = chainDigests.map((d) => d.toLowerCase());
+  if (
+    claimedProofs.length !== expectedProofs.length ||
+    claimedProofs.some((d, idx) => d !== expectedProofs[idx])
+  ) {
+    throw new Error("Invocation proofDigests do not match delegation chain");
+  }
+
+  if (msg.iss !== leaf.aud) throw new Error("Invoker is not leaf delegate");
+  if (msg.sub !== leaf.sub) throw new Error("Invocation subject mismatch");
+  if (!isCmdAttenuation(leaf.cmd, msg.cmd)) throw new Error("Invocation command escalation");
+  if (msg.token.toLowerCase() !== leaf.token.toLowerCase()) throw new Error("Invocation token mismatch");
+
+  const amount = BigInt(msg.amount);
+  if (amount <= 0n || amount > BigInt(leaf.maxAmountPerTx)) {
+    throw new Error("Invocation amount out of bounds");
+  }
+  if (leaf.allowedRecipients.length > 0) {
+    const allowed = new Set(leaf.allowedRecipients.map((a) => a.toLowerCase()));
+    if (!allowed.has(msg.recipient.toLowerCase())) {
+      throw new Error("Invocation recipient not allowed");
+    }
+  }
+
+  for (const env of chain) {
+    const key = env.digest.toLowerCase();
+    const spent = spentByDelegation.get(key) ?? 0n;
+    if (spent + amount > BigInt(env.message.maxTotalAmount)) {
+      throw new Error(`Cumulative spend cap exceeded on ${env.digest}`);
+    }
+  }
+
+  usedNonces.add(nonceKey);
+  for (const env of chain) {
+    const key = env.digest.toLowerCase();
+    spentByDelegation.set(key, (spentByDelegation.get(key) ?? 0n) + amount);
+  }
+}
+
 function p256UncompressedToSpkiDer(uncompressed65) {
   // ASN.1 SubjectPublicKeyInfo header for P-256 (prime256v1) uncompressed 65-byte point
   const prefix = Buffer.from(
@@ -274,26 +472,31 @@ function main() {
   const domSep = domainSeparator(c.filecoinMainnetDomain, domTypehash);
   assert.equal(bufToHex(domSep), c.filecoinMainnetDomainSeparator);
 
-  // 3. Verify all valid vectors (V1, V2, V3)
-  let checked = 0;
+  // 3. Verify all valid vectors (V1, V2, V3) including full attenuation & invocation checks
+  let checkedValid = 0;
   for (const v of vectors.validVectors) {
     if (v.id.startsWith("V1_") || v.id.startsWith("V2_")) {
-      for (const dlg of v.delegationChain) {
-        const sh = hashDelegation(dlg.message, dlgTypehash);
-        const dig = eip712Digest(domSep, sh);
-        assert.equal(bufToHex(dig), dlg.digest, `${v.id} delegation digest mismatch`);
-        assertCanonicalSecp256k1Sig(dlg.signature);
-      }
+      verifyInvocationWithLedger(
+        v.invocation,
+        v.delegationChain,
+        domSep,
+        c.varsigEip712Header,
+        dlgTypehash,
+        invTypehash,
+        domTypehash,
+        v.verificationTime,
+        new Set(),
+        new Map()
+      );
       const invSh = hashInvocation(v.invocation.message, invTypehash);
       assert.equal(bufToHex(invSh), v.expectedStructHashes.invocation);
-      assert.equal(bufToHex(eip712Digest(domSep, invSh)), v.invocation.digest);
-      assertCanonicalSecp256k1Sig(v.invocation.signature);
 
       const rcptSh = hashReceipt(v.receipt.message, rcptTypehash);
       assert.equal(bufToHex(rcptSh), v.expectedStructHashes.receipt);
       assert.equal(bufToHex(eip712Digest(domSep, rcptSh)), v.receipt.digest);
       assertCanonicalSecp256k1Sig(v.receipt.signature);
-      checked++;
+      assert.equal(v.receipt.message.invocationDigest, v.invocation.digest);
+      checkedValid++;
     } else if (v.id.startsWith("V3_")) {
       const env = v.envelope;
       const sh = hashDelegation(env.message, dlgTypehash);
@@ -312,10 +515,15 @@ function main() {
       const clientDataObj = JSON.parse(env.webauthn.clientDataJSON);
       assert.equal(clientDataObj.type, "webauthn.get");
       assert.equal(clientDataObj.origin, env.webauthn.origin);
+      assert.equal(clientDataObj.crossOrigin, false);
       assert.equal(
         Buffer.from(clientDataObj.challenge, "base64url").toString("hex"),
         dig.toString("hex")
       );
+
+      const rpIdHash = crypto.createHash("sha256").update(env.webauthn.rpId, "utf8").digest();
+      assert(authData.subarray(0, 32).equals(rpIdHash), "rpIdHash mismatch");
+      assert((authData[32] & 0x05) === 0x05, "UP and UV flags must be set");
 
       const clientDataHash = crypto.createHash("sha256").update(clientDataBuf).digest();
       const signingInput = Buffer.concat([authData, clientDataHash]);
@@ -331,26 +539,170 @@ function main() {
         sig
       );
       assert.equal(ok, true, "Node P-256 WebAuthn verification failed");
-      checked++;
+      checkedValid++;
     }
   }
 
-  // 4. Verify critical negative vectors fail in JS exactly as specified
-  const n1 = vectors.invalidVectors.find((x) => x.id === "N1_high_s_malleated_signature");
-  assert.throws(() => assertCanonicalSecp256k1Sig(n1.envelope.signature), /high-S/);
+  // 4. Verify ALL 9 negative vectors (N1 through N9) fail in JS exactly as specified
+  let checkedNegative = 0;
+  for (const nvec of vectors.invalidVectors) {
+    switch (nvec.id) {
+      case "N1_high_s_malleated_signature":
+        assert.throws(() => assertCanonicalSecp256k1Sig(nvec.envelope.signature), /high-S/);
+        checkedNegative++;
+        break;
 
-  const n2 = vectors.invalidVectors.find((x) => x.id === "N2_tampered_amount_digest_mismatch");
-  const n2Digest = bufToHex(eip712Digest(domSep, hashDelegation(n2.envelope.message, dlgTypehash)));
-  assert.notEqual(n2Digest, n2.envelope.digest, "Tampered payload must not match original digest");
+      case "N2_tampered_amount_digest_mismatch": {
+        const computed = bufToHex(
+          eip712Digest(domSep, hashDelegation(nvec.envelope.message, dlgTypehash))
+        );
+        assert.notEqual(computed, nvec.envelope.digest, "Tampered payload must not match digest");
+        checkedNegative++;
+        break;
+      }
 
-  const n3 = vectors.invalidVectors.find((x) => x.id === "N3_wrong_domain_chain_id");
-  const n3MainnetDigest = bufToHex(
-    eip712Digest(domSep, hashDelegation(n3.envelope.message, dlgTypehash))
-  );
-  assert.notEqual(n3MainnetDigest, n3.envelope.digest, "Cross-chain digest must differ");
+      case "N3_wrong_domain_chain_id": {
+        const expectedDomSep = domainSeparator(nvec.expectedDomain, domTypehash);
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              [nvec.envelope],
+              expectedDomSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.envelope.message.notBefore + 1
+            ),
+          /domain mismatch/i
+        );
+        checkedNegative++;
+        break;
+      }
 
+      case "N4_expired_delegation":
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.verificationTime
+            ),
+          /expired/i
+        );
+        checkedNegative++;
+        break;
+
+      case "N5_not_yet_valid_delegation":
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.verificationTime
+            ),
+          /not yet valid/i
+        );
+        checkedNegative++;
+        break;
+
+      case "N6_spend_cap_escalation":
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.verificationTime
+            ),
+          /spend cap escalation/i
+        );
+        checkedNegative++;
+        break;
+
+      case "N7_recipient_allowlist_escalation":
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.verificationTime
+            ),
+          /allowlist escalation/i
+        );
+        checkedNegative++;
+        break;
+
+      case "N8_command_namespace_escalation":
+        assert.throws(
+          () =>
+            verifyAttenuationChain(
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              domTypehash,
+              nvec.verificationTime
+            ),
+          /command escalation/i
+        );
+        checkedNegative++;
+        break;
+
+      case "N9_replay_invocation_nonce": {
+        const usedNonces = new Set();
+        const spentByDelegation = new Map();
+        verifyInvocationWithLedger(
+          nvec.invocation,
+          nvec.delegationChain,
+          domSep,
+          c.varsigEip712Header,
+          dlgTypehash,
+          invTypehash,
+          domTypehash,
+          nvec.verificationTime,
+          usedNonces,
+          spentByDelegation
+        );
+        assert.throws(
+          () =>
+            verifyInvocationWithLedger(
+              nvec.invocation,
+              nvec.delegationChain,
+              domSep,
+              c.varsigEip712Header,
+              dlgTypehash,
+              invTypehash,
+              domTypehash,
+              nvec.verificationTime + 1,
+              usedNonces,
+              spentByDelegation
+            ),
+          /replay attack/i
+        );
+        checkedNegative++;
+        break;
+      }
+
+      default:
+        throw new Error(`Unhandled negative vector: ${nvec.id}`);
+    }
+  }
+
+  assert.equal(checkedValid, vectors.validVectors.length);
+  assert.equal(checkedNegative, vectors.invalidVectors.length);
   console.log(
-    `[PASS] Node.js ${process.version} cross-language verifier validated ${checked} valid vectors + 3 negative crypto vectors + all Varsig/EIP-712 typehashes.`
+    `[PASS] Node.js ${process.version} cross-language verifier validated ${checkedValid}/${vectors.validVectors.length} valid vectors + ${checkedNegative}/${vectors.invalidVectors.length} negative vectors (N1-N9) + all Varsig/EIP-712 typehashes.`
   );
 }
 
