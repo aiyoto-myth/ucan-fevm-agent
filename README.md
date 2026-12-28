@@ -27,8 +27,6 @@ ucan-fevm-agent/
 │   └── generate_vectors.py    # Deterministic generator for cross-language JSON test vectors
 ├── test_vectors/
 │   └── eip712_varsig_vectors.json   # 3 valid + 9 adversarial negative vectors (EIP-712 + WebAuthn P-256)
-├── contracts/
-│   └── UcanSpendVerifier.sol        # EIP-712 digest-parity reference fixture (NOT for on-chain deployment; see Scope Note)
 ├── scripts/
 │   ├── verify_vectors_node.mjs      # Zero-dep Node.js >= 18 cross-language verifier over all 12 shared JSON vectors (3 valid + 9 negative)
 │   └── demo_ai_agent_flow.py        # End-to-end Filecoin Pay / USDFC AI-agent delegation -> invocation -> Receipt demo
@@ -37,7 +35,7 @@ ucan-fevm-agent/
 └── FILECOIN_PROPGF_PROPOSAL.md      # Public technical architecture & milestone specification (Filecoin ProPGF R&D RFP 3)
 ```
 
-> **RFP 3 Scope Note:** Per Filecoin ProPGF R&D RFP 3, all funded UCAN verification and Receipt auditing runs **off-chain**. `contracts/UcanSpendVerifier.sol` is included strictly as a non-funded EIP-712 typed-data digest-parity reference fixture for cross-checking `keccak256(abi.encode(...))` and `ecrecover` parity across wallet/SDK implementations.
+> **RFP 3 Scope Note:** Per Filecoin ProPGF R&D RFP 3, all UCAN verification and Receipt auditing in this repository runs **off-chain**. The repository contains no Solidity or other on-chain verifier code.
 
 ---
 

@@ -82,8 +82,8 @@ Our approach is spec-first, test-vector-driven, and strictly grounded in existin
      - Receiving service validates the full delegation chain, monotonic attenuation, revocation list, replay nonce, and cumulative spend cap **strictly off-chain**, executes the payment rail step, and emits a signed `ucan/rcpt@1.0.0` Receipt.
      - Independent Receipt auditor verifies the complete audit trail from root wallet signature to final settlement Receipt.
   2. **Adversarial Red-Team Harness & Fuzzing Report:** Automated security test report verifying all 15+ attack classes fail safely with deterministic error codes.
-  3. **Integration Guide & Developer Docs:** Concise documentation enabling Filecoin Onchain Cloud, Filecoin Pay, Storacha/web3.storage, and AI-agent teams to adopt EIP-712/WebAuthn Varsig UCANs in under 30 minutes.
-- **Verification / Acceptance Criteria:** Reproducible open-source demo runnable locally and against Filecoin Calibration Testnet, complete end-to-end audit receipt logs, green CI, and published integration docs.
+  3. **Integration Guide & Walkthrough Docs:** Concise written developer documentation, including a step-by-step walkthrough of the reference demo with copy-paste commands and expected output, enabling Filecoin Onchain Cloud, Filecoin Pay, Storacha/web3.storage, and AI-agent teams to adopt EIP-712/WebAuthn Varsig UCANs in under 30 minutes. The written docs are the acceptance deliverable; a short screen-recorded walkthrough of the same steps may accompany them as a convenience.
+- **Verification / Acceptance Criteria:** Reproducible open-source demo runnable locally and against Filecoin Calibration Testnet, complete end-to-end audit receipt logs, green CI, and published integration & walkthrough docs.
 
 ---
 
@@ -111,5 +111,3 @@ Rather than a paper-only specification, this repository already includes a worki
      - `python3 -m unittest discover -s tests -v`: 18 unit, adversarial security, and `eth_account` parity tests.
      - `node scripts/verify_vectors_node.mjs` (Node.js `>= 18`): independent JS Keccak-256, LEB128 Varsig, EIP-712 digest, low-S, monotonic attenuation, replay protection, and native `node:crypto` WebAuthn P-256 verification across all 3 valid + all 9 negative vectors.
      - `python3 scripts/demo_ai_agent_flow.py`: full 2-hop Filecoin Pay / USDFC delegation -> invocation -> off-chain verification -> signed Receipt -> replay-rejection walkthrough.
-4. **EIP-712 Digest-Parity Reference Fixture (`contracts/UcanSpendVerifier.sol`):**
-   - Included strictly as a non-funded Solidity reference fixture for cross-checking `keccak256(abi.encode(...))`, canonical low-S `ecrecover`, and monotonic attenuation parity with EVM tooling. No on-chain UCAN verification or storage is proposed or funded in any milestone.
